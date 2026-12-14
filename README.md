@@ -1,8 +1,8 @@
-# nodejs-hw — 04-auth
+# nodejs-hw — 05-mail-and-img
 
-Express + MongoDB (Mongoose) API для **приватних** нотаток користувачів: реєстрація, логін, логаут, сесії в кукі, CRUD нотаток лише для авторизованих власників, пагінація/фільтрація/пошук і валідація через celebrate (Joi).
+Express + MongoDB (Mongoose) API для **приватних** нотаток користувачів: реєстрація, логін, логаут, сесії в кукі, скидання паролю через email (Brevo SMTP + JWT), завантаження аватара користувача в Cloudinary, CRUD нотаток лише для авторизованих власників, пагінація/фільтрація/пошук і валідація через celebrate (Joi).
 
-Гілка: `04-auth` · Код: https://github.com/alyona830/nodejs-hw/tree/04-auth
+Гілка: `05-mail-and-img` · Код: https://github.com/alyona830/nodejs-hw/tree/05-mail-and-img
 
 ## Запуск
 
@@ -28,8 +28,10 @@ src/
   middleware/                    # logger.js, notFoundHandler.js, errorHandler.js, authenticate.js
   models/                        # note.js (з userId), user.js (toJSON без пароля, pre('save') username=email), session.js
   services/auth.js               # createSession(), setSessionCookies()
-  routes/                        # notesRoutes.js (authenticate на всіх маршрутах), authRoutes.js
-  controllers/                   # notesController.js, authController.js (registerUser, loginUser, refreshUserSession, logoutUser)
+  routes/                        # notesRoutes.js (authenticate на всіх маршрутах), authRoutes.js, userRoutes.js
+  templates/reset-password-email.html  # лист скидання паролю (handlebars: {{username}}, {{link}})
+  utils/                         # sendMail.js (nodemailer), saveFileToCloudinary.js (cloudinary upload_stream)
+  controllers/                   # notesController.js, authController.js (+ requestResetEmail, resetPassword), userController.js (updateUserAvatar)
 notes.json, scripts/seed.js      # базовий набір нотаток для демо-користувача та його імпорт
 ```
 
@@ -45,6 +47,18 @@ notes.json, scripts/seed.js      # базовий набір нотаток дл
 Кукі сесії (усі: `httpOnly: true, secure: true, sameSite: 'none'`): `accessToken` (15 хв), `refreshToken` і `sessionId` (1 день). Токени випадкові (`crypto.randomBytes`) і зберігаються в колекції `sessions` — доступ на `accessToken`, оновлення на `refreshToken`.
 
 Middleware `authenticate` (іменований експорт) стоїть на всіх маршрутах нотаток: шукає сесію за парою кукі `sessionId` + `accessToken`; нема accessToken → `401 Missing access token`, нема/не знайдено сесії → `401 Session not found`, прострочений access → `401 Access token expired`; далі `req.user`.
+
+## Скидання паролю та аватар
+
+| Метод | Шлях                       | Що робить                                                                                       |
+|-------|----------------------------|-------------------------------------------------------------------------------------------------|
+| POST  | `/auth/request-reset-email`| Валідує email; користувача нема → все одно `200 Password reset email sent successfully` (без розкриття наявності). Інакше: JWT з `{sub, email}` на 15 хв, лист за шаблоном `reset-password-email.html` (handlebars) на `<FRONTEND_DOMAIN>/reset-password?token=...`, відправка через nodemailer (Brevo SMTP). Помилка SMTP → `500 Failed to send the email, please try again later.` |
+| POST  | `/auth/reset-password`     | Тіло `{token, password}`: верифікація JWT → `401 Invalid or expired token`; юзер за `sub`+`email` не знайдений → `404 User not found`; інакше новий bcrypt-пароль → `200 Password reset successfully` |
+| PATCH | `/users/me/avatar`         | Лише авторизованим; `upload.single('avatar')` (multer: memoryStorage, ліміт 2MB, тільки `image/*` → інакше `Only images allowed`); нема файлу → `400 No file`; файл → Cloudinary (`upload_stream`, папка `avatars`) → `200 {url}` |
+
+Поле `avatar` у User: рядок, необовʼязкове, дефолт `https://ac.goit.global/fullstack/react/default-avatar.jpg`.
+
+Змінні оточення (`.env`): `JWT_SECRET`, `FRONTEND_DOMAIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — на Render додаються в Environment Variables сервісу (порядок і значення — з акаунтів Brevo/Cloudinary).
 
 ## Приватні нотатки
 
@@ -102,10 +116,10 @@ GET /notes?page=2&perPage=5&tag=Work&search=meet
 
 Помилки валідації обробляє middleware `errors()` з celebrate у `src/server.js` (перед `errorHandler`).
 
-## Деплой на Render (гілка 04-auth)
+## Деплой на Render (гілка 05-mail-and-img)
 
-1. Web Service із репозиторію, гілка **`04-auth`** — або в існуючого сервісу змінити Branch у Settings.
+1. Web Service із репозиторію, гілка **`05-mail-and-img`** — або в існуючого сервісу змінити Branch у Settings.
 2. Build: `npm install`; Start: `npm start`.
-3. Environment: `MONGO_URL` (рядок Atlas); `PORT` задає сам Render.
+3. Environment Variables сервісу: `MONGO_URL` (рядок Atlas), `JWT_SECRET`, `FRONTEND_DOMAIN`, `CLOUDINARY_*`, `SMTP_*` (значення з Brevo та Cloudinary); `PORT` задає сам Render.
 4. MongoDB Atlas → Network Access: дозволено `0.0.0.0/0`.
 5. Перевірити всі маршрути, пагінацію/пошук і валідацію (400) на задеплоєному URL.
