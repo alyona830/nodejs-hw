@@ -80,7 +80,7 @@ GET /notes?page=2&perPage=5&tag=Work&search=meet
 - `GET /notes` — `getAllNotesSchema` (query): page ≥ 1, perPage 5–20, tag ∈ TAGS, search — рядок (допускається порожній).
 - `GET|DELETE /notes/:noteId` — `noteIdSchema` (params): кастомна перевірка `isValidObjectId` з mongoose → невалідний id дає 400.
 - `POST /notes` — `createNoteSchema` (body): `title` обов'язковий (мін. 1 символ), `content` необов'язковий (може бути порожнім), `tag` ∈ TAGS необов'язковий.
-- `PATCH /notes/:noteId` — `updateNoteSchema` є об'єктом із ключами сегментів `{ [Segments.BODY]: Joi.object({...}).min(1), [Segments.PARAMS]: noteIdSchema }` і водночас body Joi-схемою; у маршруті: `celebrate({ [Segments.BODY]: updateNoteSchema, [Segments.PARAMS]: noteIdSchema })`. Невалідний `noteId` → 400 з повідомленням `"noteId" must be a valid MongoDB ObjectId`.
+- `PATCH /notes/:noteId` — `updateNoteSchema` є об'єктом із ключами сегментів celebrate: `{ [Segments.BODY]: Joi.object({...}).min(1), [Segments.PARAMS]: noteIdSchema }`; у маршруті: `celebrate(updateNoteSchema)`. Невалідний `noteId` → 400 з повідомленням `"noteId" must be a valid MongoDB ObjectId`.
 
 Помилки валідації обробляє middleware `errors()` з celebrate у `src/server.js` (перед `errorHandler`).
 
