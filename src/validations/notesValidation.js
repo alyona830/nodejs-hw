@@ -14,7 +14,7 @@ const validateNoteId = (value, helpers) => {
   if (value && isValidObjectId(value)) {
     return value;
   }
-  return helpers.error('any.invalid');
+  return helpers.message('"noteId" must be a valid MongoDB ObjectId');
 };
 
 export const noteIdSchema = Joi.object({
@@ -27,13 +27,11 @@ export const createNoteSchema = Joi.object({
   tag: Joi.string().valid(...TAGS).optional(),
 });
 
-export const updateNoteSchema = Object.assign(
-  Joi.object({
+export const updateNoteSchema = {
+  [Segments.BODY]: Joi.object({
     title: Joi.string().min(1).optional(),
     content: Joi.string().allow('').optional(),
     tag: Joi.string().valid(...TAGS).optional(),
   }).min(1),
-  {
-    [Segments.PARAMS]: noteIdSchema,
-  }
-);
+  [Segments.PARAMS]: noteIdSchema,
+};
