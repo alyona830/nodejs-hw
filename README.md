@@ -1,15 +1,15 @@
-# nodejs-hw — 03-validation
+# nodejs-hw — 04-auth
 
-Express + MongoDB (Mongoose) API для колекції нотаток: CRUD, пагінація, фільтрація за тегом, текстовий пошук і валідація запитів через celebrate (Joi).
+Express + MongoDB (Mongoose) API для **приватних** нотаток користувачів: реєстрація, логін, логаут, сесії в кукі, CRUD нотаток лише для авторизованих власників, пагінація/фільтрація/пошук і валідація через celebrate (Joi).
 
-Гілка: `03-validation` · Код: https://github.com/alyona830/nodejs-hw/tree/03-validation
+Гілка: `04-auth` · Код: https://github.com/alyona830/nodejs-hw/tree/04-auth
 
 ## Запуск
 
 ```bash
 npm install
 cp .env.example .env   # PORT та MONGO_URL (MongoDB Atlas)
-npm run seed           # імпорт базових нотаток із notes.json (необов'язково)
+npm run seed           # демо-користувач demo@example.com / password123 + базові нотатки з notes.json (необов'язково)
 npm run dev            # nodemon src/server.js
 # або
 npm start              # node src/server.js
@@ -21,16 +21,34 @@ npm start              # node src/server.js
 
 ```
 src/
-  server.js                      # connectMongoDB() -> logger/json/cors -> routes -> 404 -> celebrate errors() -> errorHandler
-  constants/tags.js              # TAGS — список можливих тегів
-  validations/notesValidation.js # getAllNotesSchema, noteIdSchema, createNoteSchema, updateNoteSchema
+  server.js                      # connectMongoDB() -> logger/json/cors/cookieParser -> routes -> 404 -> celebrate errors() -> errorHandler
+  constants/                     # tags.js (TAGS), time.js (FIFTEEN_MINUTES, ONE_DAY)
+  validations/                   # notesValidation.js, authValidation.js (registerUserSchema, loginUserSchema)
   db/connectMongoDB.js
-  middleware/                    # logger.js, notFoundHandler.js, errorHandler.js (іменовані експорти)
-  models/note.js                 # Note: title required trim; content default '' trim; tag enum TAGS default 'Todo', index; timestamps
-  routes/notesRoutes.js          # маршрути + celebrate(...) middleware
-  controllers/notesController.js # getAllNotes, getNoteById, createNote, updateNote, deleteNote
-notes.json, scripts/seed.js      # базовий набір нотаток та його імпорт
+  middleware/                    # logger.js, notFoundHandler.js, errorHandler.js, authenticate.js
+  models/                        # note.js (з userId), user.js (toJSON без пароля, pre('save') username=email), session.js
+  services/auth.js               # createSession(), setSessionCookies()
+  routes/                        # notesRoutes.js (authenticate на всіх маршрутах), authRoutes.js
+  controllers/                   # notesController.js, authController.js (registerUser, loginUser, refreshUserSession, logoutUser)
+notes.json, scripts/seed.js      # базовий набір нотаток для демо-користувача та його імпорт
 ```
+
+## Авторизація (сесії в кукі)
+
+| Метод | Шлях            | Що робить                                                                 |
+|-------|-----------------|---------------------------------------------------------------------------|
+| POST  | `/auth/register`| Створює користувача (пароль хешується bcrypt), сесію і кукі → `201` user без пароля; зайнятий email → `400 Email in use` |
+| POST  | `/auth/login`   | Перевіряє email+password, видаляє стару сесію, створює нову і кукі → `200` user; невірні дані → `401 Invalid credentials` |
+| POST  | `/auth/refresh` | За кукі `sessionId`+`refreshToken`: ротація сесії → `200 {"message":"Session refreshed"}`; нема сесії → `401 Session not found`, прострочена → `401 Session token expired` |
+| POST  | `/auth/logout`  | Видаляє сесію, очищає кукі → `204` без тіла                                |
+
+Кукі сесії (усі: `httpOnly: true, secure: true, sameSite: 'none'`): `accessToken` (15 хв), `refreshToken` і `sessionId` (1 день). Токени випадкові (`crypto.randomBytes`) і зберігаються в колекції `sessions` — доступ на `accessToken`, оновлення на `refreshToken`.
+
+Middleware `authenticate` (іменований експорт) стоїть на всіх маршрутах нотаток: нема кукі → `401 Missing access token`, сесію не знайдено → `401 Session not found`, прострочений access → `401 Access token expired`; далі `req.user`.
+
+## Приватні нотатки
+
+`Note.userId` — обовʼязковий ObjectId (ref `User`). Усі контролери scope-ляться на `req.user._id` (`find({userId})`, `findOne({_id, userId})`, `findOneAndUpdate/Delete`): чужа або відсутня нотатка → `404 Note not found`. `createNote` додає `userId` з `req.user._id`.
 
 ## Маршрути
 
@@ -84,9 +102,9 @@ GET /notes?page=2&perPage=5&tag=Work&search=meet
 
 Помилки валідації обробляє middleware `errors()` з celebrate у `src/server.js` (перед `errorHandler`).
 
-## Деплой на Render (гілка 03-validation)
+## Деплой на Render (гілка 04-auth)
 
-1. Web Service із репозиторію, гілка **`03-validation`** — або в існуючого сервісу змінити Branch у Settings.
+1. Web Service із репозиторію, гілка **`04-auth`** — або в існуючого сервісу змінити Branch у Settings.
 2. Build: `npm install`; Start: `npm start`.
 3. Environment: `MONGO_URL` (рядок Atlas); `PORT` задає сам Render.
 4. MongoDB Atlas → Network Access: дозволено `0.0.0.0/0`.
