@@ -1,0 +1,42 @@
+[
+  {
+    "title": "Finish Express homework",
+    "content": "Implement CRUD operations for notes with MongoDB and Mongoose.",
+    "tag": "Todo"
+  },
+  {
+    "title": "Team meeting",
+    "content": "Discuss the sprint results and plan the next iteration.",
+    "tag": "Meeting"
+  },
+  {
+    "title": "Grocery shopping",
+    "content": "Buy milk, eggs, bread, cheese and coffee.",
+    "tag": "Shopping"
+  },
+  {
+    "title": "Vacation planning",
+    "content": "Book flights and hotels for the summer trip.",
+    "tag": "Travel"
+  },
+  {
+    "title": "App idea",
+    "content": "Idea for a simple notes app with tags and search.",
+    "tag": "Ideas"
+  },
+  {
+    "title": "Monthly budget",
+    "content": "Review expenses and update the savings plan.",
+    "tag": "Finance"
+  },
+  {
+    "title": "Doctor appointment",
+    "content": "Annual check-up, do not forget the insurance documents.",
+    "tag": "Health"
+  },
+  {
+    "title": "Important: passport expires",
+    "content": "Renew the passport before the next trip abroad.",
+    "tag": "Important"
+  }
+]
