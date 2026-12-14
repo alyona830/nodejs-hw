@@ -31,14 +31,7 @@ router.post(
   celebrate({ [Segments.BODY]: createNoteSchema }),
   createNote
 );
-router.patch(
-  '/notes/:noteId',
-  celebrate({
-    [Segments.BODY]: updateNoteSchema,
-    [Segments.PARAMS]: noteIdSchema,
-  }),
-  updateNote
-);
+router.patch('/notes/:noteId', celebrate(updateNoteSchema), updateNote);
 router.delete(
   '/notes/:noteId',
   celebrate({ [Segments.PARAMS]: noteIdSchema }),
