@@ -27,11 +27,13 @@ export const createNoteSchema = Joi.object({
   tag: Joi.string().valid(...TAGS).optional(),
 });
 
-export const updateNoteSchema = {
-  [Segments.PARAMS]: noteIdSchema,
-  [Segments.BODY]: Joi.object({
+export const updateNoteSchema = Object.assign(
+  Joi.object({
     title: Joi.string().min(1).optional(),
     content: Joi.string().allow('').optional(),
     tag: Joi.string().valid(...TAGS).optional(),
   }).min(1),
-};
+  {
+    [Segments.PARAMS]: noteIdSchema,
+  }
+);

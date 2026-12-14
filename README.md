@@ -80,7 +80,7 @@ GET /notes?page=2&perPage=5&tag=Work&search=meet
 - `GET /notes` — `getAllNotesSchema` (query): page ≥ 1, perPage 5–20, tag ∈ TAGS, search — рядок (допускається порожній).
 - `GET|DELETE /notes/:noteId` — `noteIdSchema` (params): кастомна перевірка `isValidObjectId` з mongoose → невалідний id дає 400.
 - `POST /notes` — `createNoteSchema` (body): `title` обов'язковий (мін. 1 символ), `content` необов'язковий (може бути порожнім), `tag` ∈ TAGS необов'язковий.
-- `PATCH /notes/:noteId` — одна схема `updateNoteSchema` на обидва сегменти: params (`noteIdSchema`, валідний ObjectId) + body (усі поля необов'язкові, але тіло не може бути порожнім — `.min(1)`); у маршруті: `celebrate(updateNoteSchema)`.
+- `PATCH /notes/:noteId` — `updateNoteSchema` валідує і params (`noteIdSchema`, валідний ObjectId), і body (усі поля необов'язкові, але тіло не може бути порожнім — `.min(1)`); у маршруті: `celebrate({ [Segments.BODY]: updateNoteSchema, [Segments.PARAMS]: noteIdSchema })`.
 
 Помилки валідації обробляє middleware `errors()` з celebrate у `src/server.js` (перед `errorHandler`).
 
