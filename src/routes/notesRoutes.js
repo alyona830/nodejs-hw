@@ -38,7 +38,10 @@ router.post(
 router.patch(
   '/notes/:noteId',
   authenticate,
-  celebrate(updateNoteSchema),
+  celebrate({
+    [Segments.BODY]: updateNoteSchema,
+    [Segments.PARAMS]: noteIdSchema,
+  }),
   updateNote
 );
 router.delete(

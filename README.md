@@ -44,7 +44,7 @@ notes.json, scripts/seed.js      # базовий набір нотаток дл
 
 Кукі сесії (усі: `httpOnly: true, secure: true, sameSite: 'none'`): `accessToken` (15 хв), `refreshToken` і `sessionId` (1 день). Токени випадкові (`crypto.randomBytes`) і зберігаються в колекції `sessions` — доступ на `accessToken`, оновлення на `refreshToken`.
 
-Middleware `authenticate` (іменований експорт) стоїть на всіх маршрутах нотаток: нема кукі → `401 Missing access token`, сесію не знайдено → `401 Session not found`, прострочений access → `401 Access token expired`; далі `req.user`.
+Middleware `authenticate` (іменований експорт) стоїть на всіх маршрутах нотаток: шукає сесію за парою кукі `sessionId` + `accessToken`; нема accessToken → `401 Missing access token`, нема/не знайдено сесії → `401 Session not found`, прострочений access → `401 Access token expired`; далі `req.user`.
 
 ## Приватні нотатки
 
@@ -98,7 +98,7 @@ GET /notes?page=2&perPage=5&tag=Work&search=meet
 - `GET /notes` — `getAllNotesSchema` (query): page ≥ 1, perPage 5–20, tag ∈ TAGS, search — рядок (допускається порожній).
 - `GET|DELETE /notes/:noteId` — `noteIdSchema` (params): кастомна перевірка `isValidObjectId` з mongoose → невалідний id дає 400.
 - `POST /notes` — `createNoteSchema` (body): `title` обов'язковий (мін. 1 символ), `content` необов'язковий (може бути порожнім), `tag` ∈ TAGS необов'язковий.
-- `PATCH /notes/:noteId` — `updateNoteSchema` є об'єктом із ключами сегментів celebrate: `{ [Segments.BODY]: Joi.object({...}).min(1), [Segments.PARAMS]: noteIdSchema }`; у маршруті: `celebrate(updateNoteSchema)`. Невалідний `noteId` → 400 з повідомленням `"noteId" must be a valid MongoDB ObjectId`.
+- `PATCH /notes/:noteId` — валідація сегментів у маршруті: `celebrate({ [Segments.BODY]: updateNoteSchema, [Segments.PARAMS]: noteIdSchema })`, де `updateNoteSchema` — body-схема Joi з `.min(1)`. Невалідний `noteId` → 400 з повідомленням `"noteId" must be a valid MongoDB ObjectId`.
 
 Помилки валідації обробляє middleware `errors()` з celebrate у `src/server.js` (перед `errorHandler`).
 
