@@ -2,9 +2,31 @@ services:
   - type: web
     name: nodejs-hw
     runtime: node
-    branch: 01-express
+    branch: 05-mail-and-img
     buildCommand: npm install
     startCommand: npm start
     envVars:
       - key: NODE_VERSION
         value: "20"
+      - key: MONGO_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_DOMAIN
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
