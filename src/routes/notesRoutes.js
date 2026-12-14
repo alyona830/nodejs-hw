@@ -34,7 +34,7 @@ router.post(
 router.patch(
   '/notes/:noteId',
   celebrate({
-    [Segments.BODY]: updateNoteSchema[Segments.BODY],
+    [Segments.BODY]: updateNoteSchema,
     [Segments.PARAMS]: noteIdSchema,
   }),
   updateNote

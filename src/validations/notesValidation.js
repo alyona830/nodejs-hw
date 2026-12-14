@@ -27,11 +27,12 @@ export const createNoteSchema = Joi.object({
   tag: Joi.string().valid(...TAGS).optional(),
 });
 
-export const updateNoteSchema = {
-  [Segments.PARAMS]: noteIdSchema,
-  [Segments.BODY]: Joi.object({
-    title: Joi.string().min(1).optional(),
-    content: Joi.string().allow('').optional(),
-    tag: Joi.string().valid(...TAGS).optional(),
-  }).min(1),
-};
+export const updateNoteSchema = Joi.object({
+  noteId: Joi.string().custom(validateNoteId).optional(),
+  title: Joi.string().min(1).optional(),
+  content: Joi.string().allow('').optional(),
+  tag: Joi.string().valid(...TAGS).optional(),
+}).min(1);
+
+// The same schema also carries the path-parameter validation for noteId.
+updateNoteSchema[Segments.PARAMS] = noteIdSchema;
