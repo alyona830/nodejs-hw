@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { celebrate, Segments } from 'celebrate';
 import {
   getAllNotes,
   getNoteById,
@@ -6,13 +7,35 @@ import {
   updateNote,
   deleteNote,
 } from '../controllers/notesController.js';
+import {
+  getAllNotesSchema,
+  noteIdSchema,
+  createNoteSchema,
+  updateNoteSchema,
+} from '../validations/notesValidation.js';
 
 const router = Router();
 
-router.get('/notes', getAllNotes);
-router.get('/notes/:noteId', getNoteById);
-router.post('/notes', createNote);
-router.patch('/notes/:noteId', updateNote);
-router.delete('/notes/:noteId', deleteNote);
+router.get(
+  '/notes',
+  celebrate({ [Segments.QUERY]: getAllNotesSchema }),
+  getAllNotes
+);
+router.get(
+  '/notes/:noteId',
+  celebrate({ [Segments.PARAMS]: noteIdSchema }),
+  getNoteById
+);
+router.post(
+  '/notes',
+  celebrate({ [Segments.BODY]: createNoteSchema }),
+  createNote
+);
+router.patch('/notes/:noteId', celebrate(updateNoteSchema), updateNote);
+router.delete(
+  '/notes/:noteId',
+  celebrate({ [Segments.PARAMS]: noteIdSchema }),
+  deleteNote
+);
 
 export default router;

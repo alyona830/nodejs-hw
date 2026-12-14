@@ -1,80 +1,93 @@
-# nodejs-hw — 02-mongodb
+# nodejs-hw — 03-validation
 
-Express + MongoDB (Mongoose) API для колекції нотаток. CRUD-операції, модульна структура коду.
+Express + MongoDB (Mongoose) API для колекції нотаток: CRUD, пагінація, фільтрація за тегом, текстовий пошук і валідація запитів через celebrate (Joi).
 
-Гілка: `02-mongodb` · Код: https://github.com/alyona830/nodejs-hw/tree/02-mongodb
+Гілка: `03-validation` · Код: https://github.com/alyona830/nodejs-hw/tree/03-validation
 
 ## Запуск
 
 ```bash
 npm install
-cp .env.example .env   # заповнити PORT та MONGO_URL (MongoDB Atlas)
+cp .env.example .env   # PORT та MONGO_URL (MongoDB Atlas)
 npm run seed           # імпорт базових нотаток із notes.json (необов'язково)
 npm run dev            # nodemon src/server.js
 # або
 npm start              # node src/server.js
 ```
 
-При успішному підключенні до БД сервер виводить `✅ MongoDB connection established successfully`, і лише після цього починає слухати порт (з'єднання встановлюється до запуску сервера).
-
-## Змінні оточення (.env)
-
-| Змінна      | Опис                                                   |
-|-------------|--------------------------------------------------------|
-| `PORT`      | порт сервера (fallback — 3000)                         |
-| `MONGO_URL` | рядок підключення до MongoDB Atlas, напр. `mongodb+srv://user:pass@cluster.mongodb.net/notesdb?retryWrites=true&w=majority` |
-
-Назви змінних не змінювати. На Render `MONGO_URL` додати у Environment Variables сервісу.
+При успішному підключенні: `✅ MongoDB connection established successfully`, потім старт сервера на `PORT` (fallback 3000).
 
 ## Структура проєкту
 
 ```
 src/
-  server.js                 # точка входу: connectMongoDB() -> middleware -> routes -> 404 -> error
-  db/connectMongoDB.js      # підключення до MongoDB через mongoose
-  middleware/
-    logger.js               # pino-http (+ pino-pretty)
-    notFoundHandler.js      # 404 { message: 'Route not found' }
-    errorHandler.js         # err.status || 500 { message }
-  models/note.js            # Mongoose-схема Note (timestamps: true)
-  routes/notesRoutes.js     # маршрути /notes
-  controllers/notesController.js  # getAllNotes, getNoteById, createNote, updateNote, deleteNote
-notes.json                  # базовий набір нотаток для імпорту в MongoDB
-scripts/seed.js             # імпорт notes.json у БД (npm run seed)
+  server.js                      # connectMongoDB() -> logger/json/cors -> routes -> 404 -> celebrate errors() -> errorHandler
+  constants/tags.js              # TAGS — список можливих тегів
+  validations/notesValidation.js # getAllNotesSchema, noteIdSchema, createNoteSchema, updateNoteSchema
+  db/connectMongoDB.js
+  middleware/                    # logger.js, notFoundHandler.js, errorHandler.js (іменовані експорти)
+  models/note.js                 # Note: title required trim; content default '' trim; tag enum TAGS default 'Todo', index; timestamps
+  routes/notesRoutes.js          # маршрути + celebrate(...) middleware
+  controllers/notesController.js # getAllNotes, getNoteById, createNote, updateNote, deleteNote
+notes.json, scripts/seed.js      # базовий набір нотаток та його імпорт
 ```
-
-## Модель Note
-
-- `title` — обов'язковий рядок, `trim: true`
-- `content` — рядок, `default: ''`, `trim: true`
-- `tag` — enum: Work, Personal, Meeting, Shopping, Ideas, Travel, Finance, Health, Important, Todo; `default: 'Todo'`
-- `createdAt` / `updatedAt` — автоматично (`timestamps: true`)
-- Колекція в MongoDB: `notes`
 
 ## Маршрути
 
-| Метод  | Шлях              | Успіх                    | Не знайдено        |
-|--------|-------------------|--------------------------|--------------------|
-| GET    | `/notes`          | `200` масив нотаток      | —                  |
-| GET    | `/notes/:noteId`  | `200` об'єкт нотатки     | `404 Note not found` |
-| POST   | `/notes`          | `201` створена нотатка   | `400/500` валідація |
-| PATCH  | `/notes/:noteId`  | `200` оновлена нотатка   | `404 Note not found` |
-| DELETE | `/notes/:noteId`  | `200` видалена нотатка   | `404 Note not found` |
+| Метод  | Шлях              | Успіх                                                        |
+|--------|-------------------|--------------------------------------------------------------|
+| GET    | `/notes`          | `200 { page, perPage, totalNotes, totalPages, notes }`       |
+| GET    | `/notes/:noteId`  | `200` об'єкт нотатки (404, якщо не знайдено)                 |
+| POST   | `/notes`          | `201` створена нотатка                                       |
+| PATCH  | `/notes/:noteId`  | `200` оновлена нотатка (404, якщо не знайдено)               |
+| DELETE | `/notes/:noteId`  | `200` видалена нотатка (404, якщо не знайдено)               |
 
-Невідомі маршрути: `404 { "message": "Route not found" }`. Помилки: `{ "message": <повідомлення> }` зі статусом `err.status || 500` (404 для відсутньої нотатки — через `http-errors`).
+Невідомі маршрути: `404 { "message": "Route not found" }`. Помилки валідації (celebrate): `400`. Інші помилки: статус HttpError або 500, `{ "message": ... }`.
 
-### Приклад POST /notes
+### GET /notes — пагінація та фільтрація
 
-```bash
-curl -X POST https://<host>/notes \
-  -H "Content-Type: application/json" \
-  -d '{"title":"New note","content":"Text","tag":"Work"}'
+Параметри рядка запиту:
+
+| Параметр  | Значення за замовчуванням | Опис                                          |
+|-----------|---------------------------|-----------------------------------------------|
+| `page`    | `1`                       | номер сторінки (мінімум 1)                   |
+| `perPage` | `10`                      | елементів на сторінці (5–20)                 |
+| `tag`     | —                         | фільтр за тегом (одне зі значень `TAGS`, індекс у схемі) |
+| `search`  | —                         | текстовий пошук по `title` і `content` (`$regex`, без регістру) |
+
+Приклади:
+
+```
+GET /notes?page=1&perPage=5
+GET /notes?tag=Todo&search=hello
+GET /notes?page=2&perPage=5&tag=Work&search=meet
 ```
 
-## Деплой на Render (гілка 02-mongodb)
+Відповідь:
 
-1. Web Service із репозиторію, гілка **`02-mongodb`** (увага: не `01-express`).
-2. Build Command: `npm install`; Start Command: `npm start`.
-3. Environment Variables: `MONGO_URL` — повний рядок Atlas (`PORT` задає сам Render).
-4. У MongoDB Atlas у Network Access дозволено `0.0.0.0/0`.
-5. Перевірити всі 5 маршрутів на задеплоєному URL (див. таблицю вище).
+```json
+{
+  "page": 1,
+  "perPage": 10,
+  "totalNotes": 8,
+  "totalPages": 1,
+  "notes": [ { "_id": "...", "title": "...", "content": "...", "tag": "Todo", "createdAt": "...", "updatedAt": "..." } ]
+}
+```
+
+### Валідація (celebrate, `src/validations/notesValidation.js`)
+
+- `GET /notes` — `getAllNotesSchema` (query): page ≥ 1, perPage 5–20, tag ∈ TAGS, search — рядок (допускається порожній).
+- `GET|DELETE /notes/:noteId` — `noteIdSchema` (params): кастомна перевірка `isValidObjectId` з mongoose → невалідний id дає 400.
+- `POST /notes` — `createNoteSchema` (body): `title` обов'язковий (мін. 1 символ), `content` необов'язковий (може бути порожнім), `tag` ∈ TAGS необов'язковий.
+- `PATCH /notes/:noteId` — `updateNoteSchema`: одна схема на params (`noteIdSchema`) + body (усі поля необов'язкові, але тіло не може бути порожнім — `.min(1)`).
+
+Помилки валідації обробляє middleware `errors()` з celebrate у `src/server.js` (перед `errorHandler`).
+
+## Деплой на Render (гілка 03-validation)
+
+1. Web Service із репозиторію, гілка **`03-validation`** — або в існуючого сервісу змінити Branch у Settings.
+2. Build: `npm install`; Start: `npm start`.
+3. Environment: `MONGO_URL` (рядок Atlas); `PORT` задає сам Render.
+4. MongoDB Atlas → Network Access: дозволено `0.0.0.0/0`.
+5. Перевірити всі маршрути, пагінацію/пошук і валідацію (400) на задеплоєному URL.
