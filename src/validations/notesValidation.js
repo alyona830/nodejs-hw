@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { Segments } from 'celebrate';
 import { isValidObjectId } from 'mongoose';
 import { TAGS } from '../constants/tags.js';
 
@@ -26,8 +27,11 @@ export const createNoteSchema = Joi.object({
   tag: Joi.string().valid(...TAGS).optional(),
 });
 
-export const updateNoteSchema = Joi.object({
-  title: Joi.string().min(1).optional(),
-  content: Joi.string().allow('').optional(),
-  tag: Joi.string().valid(...TAGS).optional(),
-}).min(1);
+export const updateNoteSchema = {
+  [Segments.PARAMS]: noteIdSchema,
+  [Segments.BODY]: Joi.object({
+    title: Joi.string().min(1).optional(),
+    content: Joi.string().allow('').optional(),
+    tag: Joi.string().valid(...TAGS).optional(),
+  }).min(1),
+};
