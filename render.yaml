@@ -2,9 +2,11 @@ services:
   - type: web
     name: nodejs-hw
     runtime: node
-    branch: 01-express
+    branch: 04-auth
     buildCommand: npm install
     startCommand: npm start
     envVars:
       - key: NODE_VERSION
         value: "20"
+      - key: MONGO_URL
+        sync: false
